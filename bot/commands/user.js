@@ -101,7 +101,20 @@ function extractMessageUrls(message, limit = MAX_BATCH_URLS) {
 
 async function showJobs(ctx, db) {
   const jobs = await getRecentJobs(db, ctx.from.id);
-  if (!jobs.length) return ctx.reply(branded('You have no submitted jobs yet. Select Submit link to begin.'));
+  if (!jobs.length) {
+    return safeReplyChunked(
+      ctx,
+      [
+        '<b>Your Recent Jobs</b>',
+        '',
+        'You have no submitted jobs yet. Paste any supported link or tap Submit Link to begin.',
+        '',
+        formatFooterBlockquote(pickSituationQuote('queued', 0), { quoted: false }),
+      ].join('\n'),
+      undefined,
+      { parse_mode: 'HTML', disable_web_page_preview: true }
+    );
+  }
   const lines = jobs.map((job, index) => {
     const date = job.createdAt ? new Date(job.createdAt).toLocaleString() : 'Unknown date';
     const parts = [
@@ -110,12 +123,18 @@ async function showJobs(ctx, db) {
       job.result?.mirrorCount > 1 ? `${job.result.mirrorCount} mirrors` : '',
     ].filter(Boolean);
     const detail = parts.length ? ` (${parts.join(' • ')})` : '';
-    const fileLine = job.result?.filename ? `\nFile: ${job.result.filename}` : '';
+    const fileLine = job.result?.filename ? `\nFile: <code>${escapeHtml(job.result.filename)}</code>` : '';
     const modeTag = job.mode === 'verify' ? ' [VERIFY]' : '';
-    return `${index + 1}. ${String(job.status || 'queued').toUpperCase()}${modeTag}${detail}${fileLine}\n${job.sourceUrl}\n${date}`;
+    return `${index + 1}. <b>${escapeHtml(String(job.status || 'queued').toUpperCase())}${modeTag}</b>${escapeHtml(detail)}${fileLine}\n${escapeHtml(job.sourceUrl)}\n<i>${escapeHtml(date)}</i>`;
   });
-  const text = branded(`Your recent jobs\n\n${lines.join('\n\n')}`);
-  await safeReplyChunked(ctx, text, undefined, { disable_web_page_preview: true });
+  const text = [
+    `<b>Your Recent Jobs (${jobs.length})</b>`,
+    '',
+    lines.join('\n\n'),
+    '',
+    formatFooterBlockquote(pickSituationQuote('success', jobs.length), { quoted: false }),
+  ].join('\n');
+  await safeReplyChunked(ctx, text, undefined, { parse_mode: 'HTML', disable_web_page_preview: true });
 }
 
 function compactDomainFamilies(domains, { maxEntries = 0 } = {}) {
@@ -470,15 +489,21 @@ module.exports = function registerUserCommands(bot, db, options = {}) {
 
   bot.action('menu:home', async ctx => {
     await ctx.answerCbQuery();
-    return safeEditMessage(ctx, branded('Main menu'), mainMenuRows());
+    return safeEditMessage(ctx, `<b>Main Menu</b>${htmlFooter}`, mainMenuRows(), { parse_mode: 'HTML' });
   });
   bot.action('menu:submit', async ctx => {
     await ctx.answerCbQuery();
-    return ctx.reply(branded('Submit provider link(s) using:\n/b https://example.com/link\n(Or paste links / forward posts directly here.)'));
+    return replyHtml(
+      ctx,
+      `<b>Submit Link</b>\n\nSend <code>/b https://example.com/link</code>\n\n${formatFooterBlockquote(pickSituationQuote('queued', 1), { quoted: false })}`
+    );
   });
   bot.action('menu:verify', async ctx => {
     await ctx.answerCbQuery();
-    return ctx.reply(branded('After completing an on-page provider step, verify the resulting download link using:\n/verify https://example.com/generated-link'));
+    return replyHtml(
+      ctx,
+      `<b>Verify Generated Link</b>\n\nSend <code>/verify https://example.com/generated-link</code>\n\n${formatFooterBlockquote(pickSituationQuote('verifying', 0), { quoted: false })}`
+    );
   });
   bot.action('menu:jobs', async ctx => {
     await ctx.answerCbQuery();
@@ -492,12 +517,15 @@ module.exports = function registerUserCommands(bot, db, options = {}) {
     await ctx.answerCbQuery();
     const user = await db.collection('users').findOne({ telegramId: ctx.from.id }, { projection: { preferences: 1 } });
     const enabled = user?.preferences?.notifications !== false;
-    return ctx.reply(branded(`Notification preference: ${enabled ? 'ON' : 'OFF'}`), settingsKeyboard(enabled));
+    return replyHtml(ctx, `<b>Notification Settings</b>\n\nStatus: <b>${enabled ? 'ON' : 'OFF'}</b>${htmlFooter}`, settingsKeyboard(enabled));
   });
   bot.action('menu:contact', async ctx => {
     await ctx.answerCbQuery();
     const contact = await db.collection('bot_config').findOne({ key: 'admin_contact' });
-    return ctx.reply(branded(contact?.value ? `Admin contact: ${contact.value}` : 'Admin contact has not been configured.'));
+    return replyHtml(
+      ctx,
+      `<b>Admin Contact</b>\n\n${contact?.value ? escapeHtml(contact.value) : 'Admin contact has not been configured yet.'}${htmlFooter}`
+    );
   });
 
   bot.command('b', async ctx => {
@@ -517,20 +545,58 @@ module.exports = function registerUserCommands(bot, db, options = {}) {
     const [url] = extractSubmittedUrls(input, 1);
     if (!url) return ctx.reply(branded('Usage: /info https://example.com/link'));
 
+    let urlHost = 'provider';
+    try { urlHost = new URL(url).hostname; } catch {}
+    const waitMsg = await replyWithFallback(opts => ctx.reply(buildProgressText({
+      mode: 'verify',
+      stageIndex: 1,
+      frameIndex: 0,
+      itemLabel: urlHost,
+      stageOverride: {
+        pct: 45,
+        label: 'Inspecting Link',
+        status: `Reading title, size & server list from ${urlHost}...`,
+        quoteKey: 'connecting',
+      },
+    }), opts), withReplyTo(ctx, { parse_mode: 'HTML', disable_web_page_preview: true })).catch(() => null);
+
     const info = await inspectUrl(url);
+    const finishEditOrReply = async (htmlText, rows) => {
+      if (waitMsg?.chat?.id && waitMsg?.message_id && typeof ctx.telegram?.editMessageText === 'function') {
+        try {
+          return await ctx.telegram.editMessageText(waitMsg.chat.id, waitMsg.message_id, undefined, htmlText, {
+            parse_mode: 'HTML',
+            disable_web_page_preview: true,
+            ...(rows ? { reply_markup: rows } : {}),
+          });
+        } catch {}
+      }
+      return replyHtml(ctx, htmlText, rows);
+    };
+
     if (info.status !== 'SUCCESS') {
-      return ctx.reply(branded(`Could not inspect link: ${info.message || info.code}`));
+      return finishEditOrReply(
+        `<b>Link Inspection Failed</b>\n\n${escapeHtml(info.message || info.code)}\n\n${formatFooterBlockquote(pickSituationQuote('failed', 0), { quoted: false })}`
+      );
     }
     const meta = info.releaseMeta || {};
     const format = [meta.quality, meta.codec, meta.hdr, meta.audio, ...(meta.languages || [])].filter(Boolean).join(' • ');
     const lines = [
-      `Provider: ${info.provider} (${info.host})`,
-      info.title ? `Title: ${info.title}` : '',
-      info.sizeLabel ? `Size: ${info.sizeLabel}` : '',
-      format ? `Format: ${format}` : '',
-      info.options.length ? `Detected options:\n• ${info.options.join('\n• ')}` : 'Detected options: none published directly',
+      `<b>Link Preview — ${escapeHtml(info.provider)}</b> <i>(${escapeHtml(info.host)})</i>`,
+      '',
+      info.title ? `<b>File:</b> <code>${escapeHtml(info.title)}</code>` : '',
+      info.sizeLabel ? `<b>Size:</b> ${escapeHtml(info.sizeLabel)}` : '',
+      format ? `<b>Format:</b> <i>${escapeHtml(format)}</i>` : '',
+      info.options.length
+        ? `\n<b>Detected Servers (${info.options.length}):</b>\n• ${info.options.map(escapeHtml).join('\n• ')}`
+        : '\n<b>Detected Servers:</b> <i>None published directly</i>',
+      '',
+      formatFooterBlockquote(pickSituationQuote('ls', 1), { quoted: false }),
     ].filter(Boolean);
-    return safeReplyChunked(ctx, branded(lines.join('\n')), undefined, { disable_web_page_preview: true });
+    const markup = /^https:\/\//i.test(url)
+      ? { inline_keyboard: [[{ text: 'Open Original Link', url }]] }
+      : undefined;
+    return finishEditOrReply(lines.join('\n'), markup);
   });
 
   bot.command('cancel', async ctx => {
@@ -563,7 +629,7 @@ module.exports = function registerUserCommands(bot, db, options = {}) {
   bot.command('config', async ctx => {
     const user = await db.collection('users').findOne({ telegramId: ctx.from.id }, { projection: { preferences: 1 } });
     const enabled = user?.preferences?.notifications !== false;
-    return ctx.reply(branded(`Notification preference: ${enabled ? 'ON' : 'OFF'}`), settingsKeyboard(enabled));
+    return replyHtml(ctx, `<b>Notification Settings</b>\n\nStatus: <b>${enabled ? 'ON' : 'OFF'}</b>${htmlFooter}`, settingsKeyboard(enabled));
   });
 
   bot.action('prefs:toggle_notifications', async ctx => {
@@ -576,12 +642,18 @@ module.exports = function registerUserCommands(bot, db, options = {}) {
       { upsert: true }
     );
     await ctx.answerCbQuery('Preference updated.');
-    return ctx.editMessageText(branded(`Notification preference: ${next ? 'ON' : 'OFF'}`), settingsKeyboard(next));
+    return ctx.editMessageText(
+      `<b>Notification Settings</b>\n\nStatus: <b>${next ? 'ON' : 'OFF'}</b>${htmlFooter}`,
+      { parse_mode: 'HTML', ...settingsKeyboard(next) }
+    );
   });
 
   bot.command('ac', async ctx => {
     const contact = await db.collection('bot_config').findOne({ key: 'admin_contact' });
-    return ctx.reply(branded(contact?.value ? `Admin contact: ${contact.value}` : 'Admin contact has not been configured.'));
+    return replyHtml(
+      ctx,
+      `<b>Admin Contact</b>\n\n${contact?.value ? escapeHtml(contact.value) : 'Admin contact has not been configured yet.'}${htmlFooter}`
+    );
   });
 
   // In private chat, accept direct link pastes and forwarded posts (text, caption,

@@ -1269,3 +1269,38 @@ test('multi-link /b submissions tag the exact user message and label each queued
   assert.equal(res.message_id, 99);
   assert.equal(seenExtras[1].reply_to_message_id, 555);
 });
+
+test('Bypass Bot /q, /config, /ac, and menu callbacks use HTML formatting with separated footer', async () => {
+  const db = createInMemoryDb({
+    bot_config: [{ key: 'admin_contact', value: '@Janigaduu' }],
+    jobs: [{
+      jobId: 'j-ui-1',
+      telegramId: 9090,
+      sourceUrl: 'https://gdflix.dev/file/test123',
+      status: 'resolved',
+      createdAt: new Date(),
+      result: { filename: 'Sample.mkv', sizeLabel: '2.1 GB', optionLabel: 'Instant DL', mirrorCount: 2 },
+    }],
+  });
+  const bot = createFakeBot();
+  registerUserCommands(bot, db);
+
+  const qCtx = await bot.dispatchCommand('q', { from: { id: 9090 }, message: { text: '/q', message_id: 10 } });
+  assert.equal(qCtx.replies[0].extra.parse_mode, 'HTML');
+  assert.ok(qCtx.replies[0].text.includes('<b>Your Recent Jobs (1)</b>'));
+  assert.ok(qCtx.replies[0].text.includes('<code>Sample.mkv</code>'));
+  assert.ok(qCtx.replies[0].text.includes('</blockquote>\n<b>Powered by @Janigaduu</b>'));
+
+  const cfgCtx = await bot.dispatchCommand('config', { from: { id: 9090 }, message: { text: '/config', message_id: 11 } });
+  assert.equal(cfgCtx.replies[0].extra.parse_mode, 'HTML');
+  assert.ok(cfgCtx.replies[0].text.includes('<b>Notification Settings</b>'));
+
+  const acCtx = await bot.dispatchCommand('ac', { from: { id: 9090 }, message: { text: '/ac', message_id: 12 } });
+  assert.equal(acCtx.replies[0].extra.parse_mode, 'HTML');
+  assert.ok(acCtx.replies[0].text.includes('<b>Admin Contact</b>'));
+  assert.ok(acCtx.replies[0].text.includes('@Janigaduu'));
+
+  const submitCtx = await bot.dispatchAction('menu:submit', { from: { id: 9090 }, callbackQuery: { message: { message_id: 13 } } });
+  assert.ok(submitCtx.replies[0].text.includes('<b>Submit Link</b>'));
+  assert.ok(submitCtx.replies[0].text.includes('</blockquote>\n<b>Powered by @Janigaduu</b>'));
+});
