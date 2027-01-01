@@ -86,13 +86,8 @@ async function resolveThroughXloopB(input, options = {}) {
   const apiUrlValue = env.XLOOP_B_API_URL || DEFAULT_XLOOP_B_API_URL;
   const apiKey = String(env.XLOOP_B_API_KEY || '').trim();
   if (!apiUrlValue) return null;
-  if (!apiKey) {
-    return {
-      status: 'FAILED',
-      code: 'XLOOP_B_API_CONFIG_MISSING',
-      message: 'XLOOP B is deployed, but its client API key is not configured on the Telegram bot host.',
-    };
-  }
+  // Keep the existing resolver untouched until the bot host has the API key configured.
+  if (!apiKey) return null;
 
   let endpoint;
   try {
