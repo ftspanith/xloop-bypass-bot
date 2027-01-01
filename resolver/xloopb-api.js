@@ -148,10 +148,20 @@ async function resolveThroughXloopB(input, options = {}) {
     }
 
     if (interactionRequired(payload) || response.status === 202) {
+      const details = payload?.data && typeof payload.data === 'object' ? payload.data : {};
+      const sourceProvider = String(details.provider || payload?.provider || 'shortener').trim().toLowerCase().slice(0, 80);
+      const interactionMessage = String(
+        details.instructions
+          || payload?.message
+          || 'Complete the provider verification / Generate Link step yourself, then submit the generated URL with /verify URL.'
+      ).trim().slice(0, 500);
       return {
         status: 'INTERACTION_REQUIRED',
         code: 'PROVIDER_INTERACTION_REQUIRED',
-        message: 'The provider requires a normal human verification / Generate Link step. Complete that step on the provider page, then submit the generated URL with /verify URL. Xloop does not auto-solve CAPTCHA or Turnstile.',
+        sourceProvider,
+        provider: sourceProvider,
+        interactionMessage,
+        message: interactionMessage,
       };
     }
 
