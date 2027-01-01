@@ -56,13 +56,20 @@ function persistableMetadata(result) {
 
 function userFacingFailure(result) {
   if (result.status === 'INTERACTION_REQUIRED' || result.code === 'PROVIDER_INTERACTION_REQUIRED') {
-    return 'This provider needs its normal verification / Generate Link step. Open the original source link, complete the provider step yourself, then submit the resulting link with /verify URL. Xloop does not bypass CAPTCHA, AdsGate, login, or consent steps.';
+    const provider = String(result.sourceProvider || result.provider || '').toLowerCase();
+    if (provider === 'gplinks') {
+      return 'GPLinks needs its normal Generate Link / verification step. Tap “Open Original Link”, complete the provider step yourself, then send the generated URL with /verify URL. Xloop will verify the generated file link; it will not bypass CAPTCHA, AdsGate, login, or consent.';
+    }
+    return 'This provider needs its normal verification / Generate Link step. Tap “Open Original Link”, complete the provider step yourself, then submit the generated URL with /verify URL. Xloop does not bypass CAPTCHA, AdsGate, login, or consent.';
   }
   if (result.code === 'UNSUPPORTED_SOURCE_HOST') {
     return 'This link host is not connected to an Xloop resolver yet. If this is already a final/generated download link, submit it with /verify URL.';
   }
   if (result.code === 'REQUEST_TIMEOUT') return 'Link check timed out. Please try again later.';
   if (result.code === 'INVALID_URL') return 'The submitted URL is invalid.';
+  if (result.code === 'NO_WORKING_DOWNLOAD_LINK') {
+    return 'The provider page was checked, but no verified direct file was available. Complete any required provider step, then submit its generated URL with /verify URL.';
+  }
   return result.message || 'No verified direct download link was found for this source.';
 }
 
