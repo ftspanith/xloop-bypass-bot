@@ -4,7 +4,7 @@ require('./setup-env');
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createResolverWorker } = require('../bot/workers/resolver-worker');
+const { createResolverWorker, userFacingFailure } = require('../bot/workers/resolver-worker');
 const { createExpiryManager } = require('../bot/services/message-expiry');
 const { stripHtmlTags } = require('../bot/services/ui-progress');
 
@@ -323,4 +323,18 @@ test('worker defers BROWSER_WORKER_REQUIRED to Render when allowBrowser=false an
     message_id: 400,
     allow_sending_without_reply: true,
   });
+});
+
+
+test('GPLinks interaction response tells user to complete Generate Link then use /verify', () => {
+  const message = userFacingFailure({
+    status: 'INTERACTION_REQUIRED',
+    code: 'PROVIDER_INTERACTION_REQUIRED',
+    sourceProvider: 'gplinks',
+  });
+  assert.match(message, /GPLinks/);
+  assert.match(message, /Open Original Link/);
+  assert.match(message, /Generate Link/);
+  assert.match(message, /\/verify URL/);
+  assert.match(message, /will not bypass CAPTCHA/);
 });
