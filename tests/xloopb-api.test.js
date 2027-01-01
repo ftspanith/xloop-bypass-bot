@@ -28,6 +28,7 @@ test('candidate extraction reads mirror URLs without treating the source URL as 
 test('XLOOP B result is only returned after direct-file verification succeeds', async () => {
   let requestedUrl = '';
   const result = await resolveThroughXloopB('https://gdflix.example/file/123', {
+    allowInTest: true,
     env: {
       XLOOP_B_API_URL: 'https://xloopb-api-6s2p.onrender.com',
       XLOOP_B_API_KEY: 'test-client-key',
@@ -71,6 +72,7 @@ test('XLOOP B result is only returned after direct-file verification succeeds', 
 test('XLOOP_BOT_API_KEY is accepted as the configured bot-side alias', async () => {
   let requestKey = '';
   const result = await resolveThroughXloopB('https://gdflix.example/file/123', {
+    allowInTest: true,
     env: {
       XLOOP_B_API_URL: 'https://xloopb-api-6s2p.onrender.com',
       XLOOP_BOT_API_KEY: 'same-client-key',
@@ -98,6 +100,7 @@ test('XLOOP_BOT_API_KEY is accepted as the configured bot-side alias', async () 
 test('XLOOP B human verification is handed off instead of auto-solved', async () => {
   let verifyCalled = false;
   const result = await resolveThroughXloopB('https://short.example/link', {
+    allowInTest: true,
     env: {
       XLOOP_B_API_URL: 'https://xloopb-api-6s2p.onrender.com',
       XLOOP_B_API_KEY: 'test-client-key',
@@ -121,6 +124,7 @@ test('XLOOP B human verification is handed off instead of auto-solved', async ()
 
 test('invalid XLOOP B client key produces a visible configuration error', async () => {
   const result = await resolveThroughXloopB('https://gdflix.example/file/123', {
+    allowInTest: true,
     env: {
       XLOOP_B_API_URL: 'https://xloopb-api-6s2p.onrender.com',
       XLOOP_B_API_KEY: 'wrong-key',
