@@ -68,6 +68,33 @@ test('XLOOP B result is only returned after direct-file verification succeeds', 
   assert.equal(result.filename, 'Sample.Movie.2026.1080p.mkv');
 });
 
+test('XLOOP_BOT_API_KEY is accepted as the configured bot-side alias', async () => {
+  let requestKey = '';
+  const result = await resolveThroughXloopB('https://gdflix.example/file/123', {
+    env: {
+      XLOOP_B_API_URL: 'https://xloopb-api-6s2p.onrender.com',
+      XLOOP_BOT_API_KEY: 'same-client-key',
+    },
+    fetchImpl: async (_url, init) => {
+      requestKey = init.headers['X-API-Key'];
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          status_code: 200,
+          data: { servers: { 'Cloud R2': 'https://cdn.example/file.mkv' } },
+        }),
+      };
+    },
+    verifyDownloadImpl: async url => ({
+      resolvedUrl: url, host: 'cdn.example', verified: true,
+    }),
+  });
+  assert.equal(requestKey, 'same-client-key');
+  assert.equal(result.status, 'SUCCESS');
+});
+
 test('XLOOP B human verification is handed off instead of auto-solved', async () => {
   let verifyCalled = false;
   const result = await resolveThroughXloopB('https://short.example/link', {
