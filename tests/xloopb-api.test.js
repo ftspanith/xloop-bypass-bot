@@ -97,9 +97,9 @@ test('XLOOP_BOT_API_KEY is accepted as the configured bot-side alias', async () 
   assert.equal(result.status, 'SUCCESS');
 });
 
-test('XLOOP B human verification is handed off instead of auto-solved', async () => {
+test('XLOOP B provider verification is handed off with provider-specific instructions', async () => {
   let verifyCalled = false;
-  const result = await resolveThroughXloopB('https://short.example/link', {
+  const result = await resolveThroughXloopB('https://gplinks.co/abc123', {
     allowInTest: true,
     env: {
       XLOOP_B_API_URL: 'https://xloopb-api-6s2p.onrender.com',
@@ -111,7 +111,13 @@ test('XLOOP B human verification is handed off instead of auto-solved', async ()
       json: async () => ({
         success: false,
         status_code: 202,
-        data: { solve_url: 'https://xloopb-api-6s2p.onrender.com/slove/abc123', session_id: 'abc123' },
+        message: 'Provider verification must be completed by the user.',
+        data: {
+          provider: 'gplinks',
+          interaction_required: true,
+          verification_type: 'gplinks_generate_link',
+          instructions: 'Complete GPLinks Generate Link yourself, then submit the resulting URL with /verify URL.',
+        },
       }),
     }),
     verifyDownloadImpl: async () => { verifyCalled = true; throw new Error('must not run'); },
@@ -119,6 +125,8 @@ test('XLOOP B human verification is handed off instead of auto-solved', async ()
 
   assert.equal(result.status, 'INTERACTION_REQUIRED');
   assert.equal(result.code, 'PROVIDER_INTERACTION_REQUIRED');
+  assert.equal(result.sourceProvider, 'gplinks');
+  assert.match(result.interactionMessage, /Generate Link/);
   assert.equal(verifyCalled, false);
 });
 
