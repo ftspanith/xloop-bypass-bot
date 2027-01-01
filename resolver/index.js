@@ -31,6 +31,7 @@ const { getBypassCitySupportedDomains, isBypassCitySourceUrl, resolveBypassCity 
 const { getBypassVipSupportedDomains, isBypassVipSourceUrl, resolveBypassVip } = require('./bypass-vip');
 const { getIndianShortlinkSupportedDomains, isIndianShortlinkSourceUrl, resolveIndianShortlink } = require('./indian-shortlinks');
 const { isAdmin } = require('../bot/services/access');
+const { resolveThroughXloopB } = require('./xloopb-api');
 
 // The website is the source of truth for link resolution. Running the same
 // request through its production API keeps the bot on the exact site resolver
@@ -328,6 +329,14 @@ async function resolveUrl(input, options = {}) {
   if (!parsed) {
     return { status: 'FAILED', code: 'INVALID_URL', message: 'Please submit a valid HTTP or HTTPS URL.' };
   }
+
+  // Prefer the dedicated XLOOP B API when the bot host has its client key configured.
+  // Only accept candidates after the existing direct-file verifier confirms a real file.
+  const xloopBResult = await resolveThroughXloopB(parsed.href, {
+    ...options,
+    verifyDownloadImpl: options.verifyDownloadImpl || verifyGeneratedDownloadUrl,
+  });
+  if (xloopBResult) return xloopBResult;
 
   if (isBypassCitySourceUrl(parsed.href)) {
     try {
