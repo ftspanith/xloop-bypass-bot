@@ -86,6 +86,8 @@ async function resolveThroughXloopB(input, options = {}) {
   const apiUrlValue = env.XLOOP_B_API_URL || DEFAULT_XLOOP_B_API_URL;
   const apiKey = String(env.XLOOP_B_API_KEY || env.XLOOP_BOT_API_KEY || '').trim();
   if (!apiUrlValue) return null;
+  // Keep unit tests deterministic: only mocked adapter tests may call the remote API.
+  if ((process.env.NODE_ENV === 'test' || process.env.NODE_TEST_CONTEXT) && !options.fetchImpl) return null;
   // Keep the existing resolver untouched until the bot host has the API key configured.
   if (!apiKey) return null;
 
