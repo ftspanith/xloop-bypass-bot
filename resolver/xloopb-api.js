@@ -84,7 +84,7 @@ function interactionRequired(data) {
 async function resolveThroughXloopB(input, options = {}) {
   const env = options.env || process.env;
   const apiUrlValue = env.XLOOP_B_API_URL || DEFAULT_XLOOP_B_API_URL;
-  const apiKey = String(env.XLOOP_B_API_KEY || '').trim();
+  const apiKey = String(env.XLOOP_B_API_KEY || env.XLOOP_BOT_API_KEY || '').trim();
   if (!apiUrlValue) return null;
   // Keep the existing resolver untouched until the bot host has the API key configured.
   if (!apiKey) return null;
@@ -141,7 +141,7 @@ async function resolveThroughXloopB(input, options = {}) {
       return {
         status: 'FAILED',
         code: 'XLOOP_B_API_AUTH_ERROR',
-        message: 'XLOOP B rejected the bot API key. Check XLOOP_B_API_KEY in the Render Telegram bot Environment settings.',
+        message: 'XLOOP B rejected the bot API key. Check XLOOP_B_API_KEY or XLOOP_BOT_API_KEY in the Render Telegram bot Environment settings.',
       };
     }
 
