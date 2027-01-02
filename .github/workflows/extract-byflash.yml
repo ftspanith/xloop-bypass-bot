@@ -1,0 +1,67 @@
+name: Import exact BY-FLASH source tree
+
+on:
+  push:
+    branches:
+      - feature/byflash-shortener-integration
+    paths:
+      - 'BY-FLASH-main (1).zip'
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout integration branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 1
+
+      - name: Validate and extract source without editing files
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path, PurePosixPath
+          import shutil
+          import tempfile
+          import zipfile
+
+          archive = Path("BY-FLASH-main (1).zip")
+          destination = Path("BY-FLASH")
+          if destination.exists():
+              raise SystemExit("BY-FLASH already exists; refusing to overwrite any source.")
+          with zipfile.ZipFile(archive) as zf:
+              bad = zf.testzip()
+              if bad:
+                  raise SystemExit(f"ZIP integrity failure: {bad}")
+              names = [n for n in zf.namelist() if not n.endswith("/")]
+              for name in names:
+                  path = PurePosixPath(name)
+                  if path.is_absolute() or ".." in path.parts:
+                      raise SystemExit(f"Unsafe archive path: {name}")
+                  if not path.parts or path.parts[0] != "BY-FLASH-main":
+                      raise SystemExit(f"Unexpected archive root: {name}")
+              with tempfile.TemporaryDirectory() as temp:
+                  zf.extractall(temp)
+                  source = Path(temp) / "BY-FLASH-main"
+                  if not source.is_dir():
+                      raise SystemExit("BY-FLASH-main directory missing from archive.")
+                  shutil.copytree(source, destination)
+          count = sum(1 for p in destination.rglob("*") if p.is_file())
+          if count != 174:
+              raise SystemExit(f"Expected 174 original files, extracted {count}.")
+          print(f"Extracted {count} unchanged files into BY-FLASH/.")
+          PY
+
+      - name: Commit imported source and remove this one-time workflow
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add BY-FLASH
+          git rm .github/workflows/extract-byflash.yml
+          git commit -m "Add untouched BY-FLASH source tree"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
