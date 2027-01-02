@@ -93,6 +93,38 @@ test('normalizes a BY-FLASH scraper response only after Xloop verifies its file 
   assert.equal(result.mirrors.length, 2);
 });
 
+test('preserves multiple files and mirrors from BY-FLASH pack responses', async () => {
+  const result = await resolveByFlashSafeUrl('https://gdflix.dev/file/pack', {
+    baseUrl: 'https://byflash.example',
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      async json() {
+        return {
+          success: true,
+          status_code: 200,
+          data: {
+            files: [
+              { file_name: 'Episode-1.mkv', servers: { Cloud: 'https://cdn.example/e1.mkv' } },
+              { file_name: 'Episode-2.mkv', servers: { Cloud: 'https://cdn.example/e2.mkv' } },
+            ],
+          },
+        };
+      },
+    }),
+    verifyDownloadImpl: async url => ({
+      verified: true,
+      resolvedUrl: url,
+      host: new URL(url).hostname,
+      filename: url.split('/').pop(),
+    }),
+  });
+
+  assert.equal(result.status, 'SUCCESS');
+  assert.equal(result.mirrors.length, 2);
+  assert.deepEqual(result.mirrors.map(mirror => mirror.filename), ['Episode-1.mkv', 'Episode-2.mkv']);
+});
+
 test('does not accept unverified BY-FLASH mirror URLs', async () => {
   const result = await resolveByFlashSafeUrl('https://gofile.io/d/abc', {
     baseUrl: 'https://byflash.example',
