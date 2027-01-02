@@ -32,6 +32,11 @@ const { getBypassVipSupportedDomains, isBypassVipSourceUrl, resolveBypassVip } =
 const { getIndianShortlinkSupportedDomains, isIndianShortlinkSourceUrl, resolveIndianShortlink } = require('./indian-shortlinks');
 const { isAdmin } = require('../bot/services/access');
 const { resolveThroughXloopB } = require('./xloopb-api');
+const { classifyByFlashUrl, getByFlashSupportedSites, resolveByFlashSafeUrl } = require('./byflash-api');
+
+function isByFlashOnlyMode() {
+  return String(process.env.XLOOP_RESOLVER_ENGINE || '').trim().toLowerCase() === 'byflash';
+}
 
 // The website is the source of truth for link resolution. Running the same
 // request through its production API keeps the bot on the exact site resolver
@@ -109,7 +114,8 @@ function formatResolverError(error) {
 
 function isConfiguredSource(parsed) {
   return Boolean(
-    isBypassCitySourceUrl(parsed.href)
+    classifyByFlashUrl(parsed.href)
+      || isBypassCitySourceUrl(parsed.href)
       || isBypassVipSourceUrl(parsed.href)
       || isIndianShortlinkSourceUrl(parsed.href)
       || isFourXFourHost(parsed.hostname)
@@ -330,6 +336,24 @@ async function resolveUrl(input, options = {}) {
     return { status: 'FAILED', code: 'INVALID_URL', message: 'Please submit a valid HTTP or HTTPS URL.' };
   }
 
+  // BY-FLASH is primary for explicitly mapped file-host scraper routes.
+  // The Python backend source is untouched; this module only adapts its API output.
+  const byFlashProvider = classifyByFlashUrl(parsed.href);
+  if (byFlashProvider && (process.env.XLOOP_BYFLASH_API_URL || isByFlashOnlyMode())) {
+    const byFlashResult = await resolveByFlashSafeUrl(parsed.href, {
+      ...options,
+      verifyDownloadImpl: options.verifyDownloadImpl || verifyGeneratedDownloadUrl,
+    });
+    if (byFlashResult) return enrichResolvedResult(byFlashResult);
+  }
+  if (isByFlashOnlyMode()) {
+    return {
+      status: 'FAILED',
+      code: 'UNSUPPORTED_SOURCE_HOST',
+      message: 'This host is not in the enabled BY-FLASH file-host adapter map.',
+    };
+  }
+
   // Prefer the dedicated XLOOP B API when the bot host has its client key configured.
   // Only accept candidates after the existing direct-file verifier confirms a real file.
   const xloopBResult = await resolveThroughXloopB(parsed.href, {
@@ -437,6 +461,18 @@ async function verifyUrl(input, options = {}) {
     return { status: 'FAILED', code: 'INVALID_URL', message: 'Please submit a valid HTTP or HTTPS URL.' };
   }
 
+  if (isByFlashOnlyMode()) {
+    try {
+      const verified = await verifyGeneratedDownloadUrl(parsed.href, {
+        signal: options.signal,
+        onProgress: options.onProgress,
+      });
+      return enrichResolvedResult({ status: 'SUCCESS', ...verified });
+    } catch (error) {
+      return formatResolverError(error);
+    }
+  }
+
   try {
     return await resolveThroughWebsite(parsed.href, { ...options, mode: 'generated' });
   } catch (error) {
@@ -465,6 +501,20 @@ async function inspectUrl(input, options = {}) {
     normalized = normalizeHttpsUrl(parsed.href);
   } catch (error) {
     return formatResolverError(error);
+  }
+
+  const byFlashProvider = classifyByFlashUrl(normalized.href);
+  if (byFlashProvider) {
+    return {
+      status: 'SUCCESS',
+      provider: byFlashProvider.name,
+      host: normalized.hostname,
+      title: 'Supported BY-FLASH file-host source',
+      options: ['BY-FLASH scraper', 'Xloop direct-file verification', 'Multiple mirrors where available'],
+    };
+  }
+  if (isByFlashOnlyMode()) {
+    return { status: 'FAILED', code: 'UNSUPPORTED_SOURCE_HOST', message: 'This host is not in the enabled BY-FLASH file-host adapter map.' };
   }
 
   if (isBypassVipSourceUrl(normalized.href)) {
@@ -668,7 +718,9 @@ async function inspectUrl(input, options = {}) {
 }
 
 function getSupportedSites() {
+  if (isByFlashOnlyMode()) return getByFlashSupportedSites();
   return [
+    ...getByFlashSupportedSites(),
     { name: 'GDFlix', category: 'Download source', domains: [...resolver.baseDomains] },
     {
       name: 'Bypass.VIP ad-links (admin-only)',
