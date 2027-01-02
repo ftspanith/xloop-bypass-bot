@@ -26,22 +26,22 @@ const PROVIDERS = Object.freeze([
   { id: 'gdrive', name: 'Google Drive', path: '/api/gdrive', exactHosts: ['drive.google.com'] },
   { id: 'extralink', name: 'ExtraLink', path: '/api/extralink', labels: ['extralink'] },
   { id: 'transferit', name: 'Transfer.it', path: '/api/transferit', exactHosts: ['transfer.it'] },
-  { id: 'teraboxlinks', name: 'TeraBoxLinks', path: '/api/shortener/teraboxlinks', labels: ['teraboxlinks', 'teraboxlink'] },
-  { id: 'vipshort', name: 'VIPShort', path: '/api/shortener/vipshort', labels: ['vipshort'] },
-  { id: 'lnbz', name: 'LNBZ', path: '/api/shortener/lnbz', labels: ['lnbz', 'shrinkbixby'], exactHosts: ['shrink.pe'] },
-  { id: 'linkshortx', name: 'LinkShortX', path: '/api/shortener/linkshortx', labels: ['linkshortx'] },
-  { id: 'earnlinks', name: 'EarnLinks', path: '/api/shortener/earnlinks', labels: ['earnlinks'] },
-  { id: 'earnads', name: 'EarnAds', path: '/api/shortener/earnads', labels: ['earnads'] },
-  { id: 'linkvertise', name: 'Linkvertise', path: '/api/shortener/linkvertise', labels: ['linkvertise'] },
-  { id: 'instantlinks', name: 'InstantLinks', path: '/api/shortener/instantlinks', labels: ['instantlinks'] },
-  { id: 'asprin', name: 'Asprin', path: '/api/shortener/asprin', labels: ['asprin'] },
-  { id: 'makelinks', name: 'MakeLinks', path: '/api/shortener/makelinks', labels: ['makelinks'] },
-  { id: 'urlking', name: 'URLKing', path: '/api/shortener/urlking', labels: ['urlking'] },
-  { id: 'youlinks', name: 'YouLinks', path: '/api/shortener/youlinks', labels: ['youlinks'] },
-  { id: 'earn2short', name: 'Earn2Short', path: '/api/shortener/earn2short', labels: ['earn2short'] },
-  { id: 'surajitlinks', name: 'SurajitLinks', path: '/api/shortener/surajitlinks', labels: ['surajitlinks'] },
-  { id: 'cpmshort', name: 'CPMShort', path: '/api/shortener/cpmshort', exactHosts: ['cpmshort.com', 'get.cpmshort.com'] },
-  { id: 'safelinku', name: 'SafeLinkU', path: '/api/shortener/safelinku', labels: ['safelinku', 'khaddavi'], exactHosts: ['sfl.gl'] },
+  { id: 'teraboxlinks', name: 'TeraBoxLinks', path: '/api/shortener/teraboxlinks', domains: ['teraboxlinks.com', 'teraboxlink.com', 'teraboxlinks.in', 'teraboxlink.in', 'teraboxlinks.org', 'teraboxlink.org'] },
+  { id: 'vipshort', name: 'VIPShort', path: '/api/shortener/vipshort', domains: ['vipshort.in', 'vipshort.co', 'vipshort.net', 'vipshort.me', 'vipshort.com'] },
+  { id: 'lnbz', name: 'LNBZ', path: '/api/shortener/lnbz', domains: ['lnbz.la', 'shrink.pe', 'shrinkbixby.com'] },
+  { id: 'linkshortx', name: 'LinkShortX', path: '/api/shortener/linkshortx', domains: ['linkshortx.in'] },
+  { id: 'earnlinks', name: 'EarnLinks', path: '/api/shortener/earnlinks', domains: ['earnlinks.in', 'earnlinks.com', 'liteurl.in'] },
+  { id: 'earnads', name: 'EarnAds', path: '/api/shortener/earnads', domains: ['earnads.net', 'mukhyamantriyojanadoot.com'] },
+  { id: 'linkvertise', name: 'Linkvertise', path: '/api/shortener/linkvertise', domains: ['linkvertise.com', 'linkvertise.net', 'link-center.net', 'link-to.net', 'link-target.net', 'link-hub.net', 'direct-link.net', 'file-link.net', 'up-to-down.net'] },
+  { id: 'instantlinks', name: 'InstantLinks', path: '/api/shortener/instantlinks', domains: ['instantlinks.co', 'instantlinks.net', 'instantlinks.in'] },
+  { id: 'asprin', name: 'Asprin', path: '/api/asprin', domains: ['links.asprin.dev', 'asprin.dev'] },
+  { id: 'makelinks', name: 'MakeLinks', path: '/api/shortener/makelinks', domains: ['makelinks.in', 'makelinks.com', 'makelinks.net'] },
+  { id: 'urlking', name: 'URLKing', path: '/api/shortener/urlking', domains: ['urlking.in', 'urlking.com', 'urlking.net'] },
+  { id: 'youlinks', name: 'YouLinks', path: '/api/shortener/youlinks', domains: ['youlinks.in', 'youlinks.net', 'youlinks.com'] },
+  { id: 'earn2short', name: 'Earn2Short', path: '/api/shortener/earn2short', domains: ['earn2short.com', 'earn2short.in', 'earn2short.org', 'earn2short.net'] },
+  { id: 'surajitlinks', name: 'SurajitLinks', path: '/api/shortener/surajitlinks', domains: ['surajitlinks.in'] },
+  { id: 'cpmshort', name: 'CPMShort', path: '/api/shortener/cpmshort', domains: ['cpmshort.com'] },
+  { id: 'safelinku', name: 'SafeLinkU', path: '/api/shortener/safelinku', domains: ['sfl.gl', 'safelinku.com', 'khaddavi.net', 'app.khaddavi.net', 'safefileku.com'] },
 ]);
 
 function parseHttpUrl(input) {
@@ -61,6 +61,7 @@ function classifyByFlashUrl(input) {
   const labels = host.split('.');
   for (const provider of PROVIDERS) {
     if (provider.exactHosts && provider.exactHosts.includes(host)) return provider;
+    if (provider.domains && provider.domains.some(domain => host === domain || host.endsWith('.' + domain))) return provider;
     if (provider.labels && labels.some(label =>
       provider.labels.some(fragment => label === fragment || label.startsWith(fragment + '-'))
     )) return provider;
