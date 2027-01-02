@@ -114,7 +114,7 @@ function formatResolverError(error) {
 
 function isConfiguredSource(parsed) {
   return Boolean(
-    classifyByFlashUrl(parsed.href)
+    ((process.env.XLOOP_BYFLASH_API_URL || isByFlashOnlyMode()) && classifyByFlashUrl(parsed.href))
       || isBypassCitySourceUrl(parsed.href)
       || isBypassVipSourceUrl(parsed.href)
       || isIndianShortlinkSourceUrl(parsed.href)
@@ -503,14 +503,16 @@ async function inspectUrl(input, options = {}) {
     return formatResolverError(error);
   }
 
-  const byFlashProvider = classifyByFlashUrl(normalized.href);
+  const byFlashProvider = (process.env.XLOOP_BYFLASH_API_URL || isByFlashOnlyMode())
+    ? classifyByFlashUrl(normalized.href)
+    : null;
   if (byFlashProvider) {
     return {
       status: 'SUCCESS',
       provider: byFlashProvider.name,
       host: normalized.hostname,
-      title: 'Supported BY-FLASH file-host source',
-      options: ['BY-FLASH scraper', 'Xloop direct-file verification', 'Multiple mirrors where available'],
+      title: 'Supported BY-FLASH source',
+      options: ['BY-FLASH backend', 'Xloop direct-file verification', 'Multiple mirrors where supplied'],
     };
   }
   if (isByFlashOnlyMode()) {
@@ -719,8 +721,9 @@ async function inspectUrl(input, options = {}) {
 
 function getSupportedSites() {
   if (isByFlashOnlyMode()) return getByFlashSupportedSites();
+  const byFlashSites = process.env.XLOOP_BYFLASH_API_URL ? getByFlashSupportedSites() : [];
   return [
-    ...getByFlashSupportedSites(),
+    ...byFlashSites,
     { name: 'GDFlix', category: 'Download source', domains: [...resolver.baseDomains] },
     {
       name: 'Bypass.VIP ad-links (admin-only)',
