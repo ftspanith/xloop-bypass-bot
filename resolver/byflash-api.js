@@ -101,31 +101,35 @@ function parseSizeBytes(value) {
 }
 
 function collectCandidates(data) {
-  const file = Array.isArray(data?.files) && data.files.length ? data.files[0] : (data || {});
-  const servers = file?.servers && typeof file.servers === 'object' ? file.servers : {};
-  const links = Array.isArray(file?.links) ? file.links : [];
-  const entries = [
-    ...Object.entries(servers).map(([label, url]) => ({ label, url })),
-    ...links.map(link => ({ label: link?.name || link?.label || 'Mirror', url: link?.url || link?.download_url })),
-    { label: 'Direct download', url: file?.bypassed_url || file?.destination_url || file?.download_url || file?.url },
-  ];
+  const files = Array.isArray(data?.files) && data.files.length ? data.files : [data || {}];
   const candidates = [];
   const seen = new Set();
-  for (const entry of entries) {
-    const parsed = parseHttpUrl(entry.url);
-    if (!parsed || parsed.protocol !== 'https:' || seen.has(parsed.href)) continue;
-    seen.add(parsed.href);
-    candidates.push({
-      url: parsed.href,
-      label: String(entry.label || 'Mirror').slice(0, 100),
-      filename: String(file?.file_name || file?.filename || data?.file_name || data?.filename || '').slice(0, 240),
-      size: file?.file_size || file?.size || data?.file_size || data?.size || '',
-    });
-    if (candidates.length >= 4) break;
+
+  for (const file of files) {
+    const servers = file?.servers && typeof file.servers === 'object' ? file.servers : {};
+    const links = Array.isArray(file?.links) ? file.links : [];
+    const entries = [
+      ...Object.entries(servers).map(([label, url]) => ({ label, url })),
+      ...links.map(link => ({ label: link?.name || link?.label || 'Mirror', url: link?.url || link?.download_url })),
+      { label: 'Direct download', url: file?.bypassed_url || file?.destination_url || file?.download_url || file?.url },
+    ];
+
+    for (const entry of entries) {
+      const parsed = parseHttpUrl(entry.url);
+      if (!parsed || parsed.protocol !== 'https:' || seen.has(parsed.href)) continue;
+      seen.add(parsed.href);
+      candidates.push({
+        url: parsed.href,
+        label: String(entry.label || 'Mirror').slice(0, 100),
+        filename: String(file?.file_name || file?.filename || data?.file_name || data?.filename || '').slice(0, 240),
+        size: file?.file_size || file?.size || data?.file_size || data?.size || '',
+      });
+      if (candidates.length >= 4) return candidates;
+    }
   }
+
   return candidates;
 }
-
 function makeFailure(code, message, provider) {
   return {
     status: code === 'PROVIDER_INTERACTION_REQUIRED' ? 'INTERACTION_REQUIRED' : 'FAILED',
