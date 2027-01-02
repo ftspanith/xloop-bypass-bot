@@ -1,0 +1,27 @@
+# Separate BY-FLASH API service. This file does not alter the existing Xloop render.yaml.
+services:
+  - type: pserv
+    name: xloop-byflash-api
+    runtime: python
+    plan: 1c-2g
+    region: singapore
+    rootDir: .
+    buildCommand: >-
+      python -c "import zipfile; z=zipfile.ZipFile('BY-FLASH-main (1).zip'); bad=z.testzip(); (_ for _ in ()).throw(RuntimeError('BY-FLASH ZIP integrity check failed: '+str(bad))) if bad else None; z.extractall('.byflash-runtime')"
+      && pip install -r .byflash-runtime/BY-FLASH-main/requirements.txt
+      && python -m playwright install --with-deps chromium
+    startCommand: >-
+      cd .byflash-runtime/BY-FLASH-main
+      && PYTHONPATH=. uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    disk:
+      name: byflash-persistent-data
+      mountPath: /var/data/byflash
+      sizeGB: 10
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: DATA_DIR
+        value: /var/data/byflash
+      - key: MASTER_ADMIN_KEY
+        generateValue: true
