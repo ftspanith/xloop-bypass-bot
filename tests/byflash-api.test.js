@@ -14,6 +14,9 @@ test('classifies BY-FLASH file-host routes using hostname labels', () => {
   assert.equal(classifyByFlashUrl('https://pixeldrain.com/u/abc').id, 'pixeldrain');
   assert.equal(classifyByFlashUrl('https://drive.google.com/file/d/abc').id, 'gdrive');
   assert.equal(classifyByFlashUrl('https://fuckingfast.net/abc').id, 'buzzheavier');
+  assert.equal(classifyByFlashUrl('https://teraboxlinks.com/abc').id, 'teraboxlinks');
+  assert.equal(classifyByFlashUrl('https://linkvertise.com/abc').id, 'linkvertise');
+  assert.equal(classifyByFlashUrl('https://sfl.gl/abc').id, 'safelinku');
 });
 
 test('does not route challenge-dependent hosts through the non-challenge adapter', () => {
@@ -23,6 +26,10 @@ test('does not route challenge-dependent hosts through the non-challenge adapter
     'https://vcloud.example/file/abc',
     'https://vikingfile.example/abc',
     'https://tmbcloud.example/file/abc',
+    'https://cuty.io/abc',
+    'https://publicearn.example/abc',
+    'https://shorturl.at/abc',
+    'https://link4m.example/abc',
   ]) {
     assert.equal(classifyByFlashUrl(url), null, url);
   }
