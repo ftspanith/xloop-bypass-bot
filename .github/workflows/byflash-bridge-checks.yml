@@ -1,0 +1,26 @@
+name: Xloop BY-FLASH bridge checks
+
+on:
+  push:
+    branches:
+      - feature/byflash-runtime-bridge
+  pull_request:
+    branches:
+      - feature/byflash-runtime-bridge
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run check
+      - run: node --check resolver/byflash-api.js
+      - run: npm test
