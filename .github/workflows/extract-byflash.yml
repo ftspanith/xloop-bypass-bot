@@ -6,6 +6,7 @@ on:
       - feature/byflash-shortener-integration
     paths:
       - 'BY-FLASH-main (1).zip'
+      - 'EXTRACTION_TRIGGER.txt'
 
 permissions:
   contents: write
@@ -62,6 +63,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add BY-FLASH
-          git rm .github/workflows/extract-byflash.yml
+          git rm .github/workflows/extract-byflash.yml EXTRACTION_TRIGGER.txt
           git commit -m "Add untouched BY-FLASH source tree"
           git push origin "HEAD:${GITHUB_REF_NAME}"
