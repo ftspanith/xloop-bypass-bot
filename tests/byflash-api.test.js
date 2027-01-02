@@ -17,6 +17,10 @@ test('classifies BY-FLASH file-host routes using hostname labels', () => {
   assert.equal(classifyByFlashUrl('https://teraboxlinks.com/abc').id, 'teraboxlinks');
   assert.equal(classifyByFlashUrl('https://linkvertise.com/abc').id, 'linkvertise');
   assert.equal(classifyByFlashUrl('https://sfl.gl/abc').id, 'safelinku');
+  assert.equal(classifyByFlashUrl('https://app.khaddavi.net/link/abc').id, 'safelinku');
+  assert.equal(classifyByFlashUrl('https://go.liteurl.in/abc').id, 'earnlinks');
+  assert.equal(classifyByFlashUrl('https://mukhyamantriyojanadoot.com/abc').id, 'earnads');
+  assert.equal(classifyByFlashUrl('https://links.asprin.dev/v4/abc').path, '/api/asprin');
 });
 
 test('does not route challenge-dependent hosts through the non-challenge adapter', () => {
