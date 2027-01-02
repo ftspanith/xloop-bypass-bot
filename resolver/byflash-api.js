@@ -1,7 +1,7 @@
 'use strict';
 
-// Xloop -> BY-FLASH bridge for file-host adapters that do not invoke
-// automated CAPTCHA/Turnstile solving. Original BY-FLASH files are not changed.
+// Xloop -> BY-FLASH bridge for audited file-host and shortener adapters that do not
+// invoke automated CAPTCHA/Turnstile solving. Original BY-FLASH files are not changed.
 
 const PROVIDERS = Object.freeze([
   { id: 'gdflix', name: 'GDFlix', path: '/api/gdflix', labels: ['gdflix', 'gdlink'] },
@@ -26,6 +26,22 @@ const PROVIDERS = Object.freeze([
   { id: 'gdrive', name: 'Google Drive', path: '/api/gdrive', exactHosts: ['drive.google.com'] },
   { id: 'extralink', name: 'ExtraLink', path: '/api/extralink', labels: ['extralink'] },
   { id: 'transferit', name: 'Transfer.it', path: '/api/transferit', exactHosts: ['transfer.it'] },
+  { id: 'teraboxlinks', name: 'TeraBoxLinks', path: '/api/shortener/teraboxlinks', labels: ['teraboxlinks', 'teraboxlink'] },
+  { id: 'vipshort', name: 'VIPShort', path: '/api/shortener/vipshort', labels: ['vipshort'] },
+  { id: 'lnbz', name: 'LNBZ', path: '/api/shortener/lnbz', labels: ['lnbz', 'shrinkbixby'], exactHosts: ['shrink.pe'] },
+  { id: 'linkshortx', name: 'LinkShortX', path: '/api/shortener/linkshortx', labels: ['linkshortx'] },
+  { id: 'earnlinks', name: 'EarnLinks', path: '/api/shortener/earnlinks', labels: ['earnlinks'] },
+  { id: 'earnads', name: 'EarnAds', path: '/api/shortener/earnads', labels: ['earnads'] },
+  { id: 'linkvertise', name: 'Linkvertise', path: '/api/shortener/linkvertise', labels: ['linkvertise'] },
+  { id: 'instantlinks', name: 'InstantLinks', path: '/api/shortener/instantlinks', labels: ['instantlinks'] },
+  { id: 'asprin', name: 'Asprin', path: '/api/shortener/asprin', labels: ['asprin'] },
+  { id: 'makelinks', name: 'MakeLinks', path: '/api/shortener/makelinks', labels: ['makelinks'] },
+  { id: 'urlking', name: 'URLKing', path: '/api/shortener/urlking', labels: ['urlking'] },
+  { id: 'youlinks', name: 'YouLinks', path: '/api/shortener/youlinks', labels: ['youlinks'] },
+  { id: 'earn2short', name: 'Earn2Short', path: '/api/shortener/earn2short', labels: ['earn2short'] },
+  { id: 'surajitlinks', name: 'SurajitLinks', path: '/api/shortener/surajitlinks', labels: ['surajitlinks'] },
+  { id: 'cpmshort', name: 'CPMShort', path: '/api/shortener/cpmshort', exactHosts: ['cpmshort.com', 'get.cpmshort.com'] },
+  { id: 'safelinku', name: 'SafeLinkU', path: '/api/shortener/safelinku', labels: ['safelinku', 'khaddavi'], exactHosts: ['sfl.gl'] },
 ]);
 
 function parseHttpUrl(input) {
@@ -53,12 +69,22 @@ function classifyByFlashUrl(input) {
 }
 
 function getByFlashSupportedSites() {
-  return [{
-    name: 'BY-FLASH File Hosts',
-    category: 'Download source',
-    domains: PROVIDERS.map(provider => provider.id),
-    options: ['BY-FLASH scraper engine', 'Xloop direct-file verification', 'Multiple mirrors where supplied'],
-  }];
+  const fileHosts = PROVIDERS.filter(provider => provider.path.startsWith('/api/') && !provider.path.startsWith('/api/shortener/'));
+  const shorteners = PROVIDERS.filter(provider => provider.path.startsWith('/api/shortener/'));
+  return [
+    {
+      name: 'BY-FLASH File Hosts',
+      category: 'Download source',
+      domains: fileHosts.map(provider => provider.id),
+      options: ['BY-FLASH scraper engine', 'Xloop direct-file verification', 'Multiple mirrors where supplied'],
+    },
+    {
+      name: 'BY-FLASH Shortlinks',
+      category: 'Shortlink resolver',
+      domains: shorteners.map(provider => provider.id),
+      options: ['BY-FLASH shortener adapters without automated challenge solving', 'Xloop direct-file verification'],
+    },
+  ];
 }
 
 function parseSizeBytes(value) {
